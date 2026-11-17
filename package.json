@@ -1,0 +1,31 @@
+{
+  "name": "kumwai",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "dev": "mastra dev",
+    "build": "mastra build",
+    "start": "mastra start"
+  },
+  "dependencies": {
+    "@mastra/core": "1.83.0",
+    "@mastra/fastembed": "^1.3.7",
+    "@mastra/libsql": "^1.30.0",
+    "@mastra/memory": "^1.41.1",
+    "better-sqlite3": "^12.6.2",
+    "fastembed": "^2.1.1",
+    "groq-sdk": "^0.3.0",
+    "mem0ai": "^3.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "latest",
+    "mastra": "1.39.0",
+    "tsx": "^4.23.15",
+    "typescript": "^6.0.3"
+  }
+}
