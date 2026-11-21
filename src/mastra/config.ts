@@ -9,10 +9,12 @@
 import { z } from 'zod';
 
 const envSchema = z.object({
-  /** Groq API key — the Llama provider. Supplied by Seth, later. */
+  /** Groq API key — the model provider. Supplied by Seth, later. */
   GROQ_API_KEY: z.string().min(1).optional(),
-  /** Llama model id on Groq. Scout is the default; Seth can pick another. */
-  GROQ_MODEL: z.string().default('meta-llama/llama-4-scout-17b-16e-instruct'),
+  /** Llama model id on Groq. Qwen 3.8 27B is the live model (Nov 21, 2026):
+   * Groq does not serve Llama 4 Scout to this account (404), so Scout —
+   * the intended model — is swapped out until that changes. */
+  GROQ_MODEL: z.string().default('qwen/qwen3.8-27b'),
   /** Together AI key — alternative Llama route, not wired yet. */
   TOGETHER_API_KEY: z.string().min(1).optional(),
   /** Where Kumwai's block memory lives on disk. */

@@ -6,7 +6,7 @@
  * next time. The blocks (blocks.ts) stay the source of truth — Mem0
  * accelerates recall; it never replaces the files Seth can ask to read.
  *
- * Local-only: the OSS Memory class from `mem0ai/oss`, Llama via Groq for
+ * Local-only: the OSS Memory class from `mem0ai/oss`, Qwen via Groq for
  * extraction, FastEmbed (local ONNX) for embeddings, an in-memory vector
  * store, and SQLite for history. No Mem0 cloud, no managed API key.
  *
@@ -24,6 +24,18 @@
  *
  * The adapter degrades gracefully: with no GROQ_API_KEY it reports the
  * learning layer offline and the block memory keeps working on its own.
+ *
+ * KNOWN LIMITATION (Nov 21, 2026, verified live): Mem0 constructs fine
+ * and reports ONLINE, but `add()` (fact extraction) FAILS in this VM.
+ * mem0ai's Groq client uses node-fetch, which ignores the egress proxy
+ * env vars and connects directly to api.groq.com — the sandbox blocks
+ * that, so extraction dies with EPROTO ("wrong version number"). The
+ * key is valid (Mastra's own Groq calls work — they use undici, which
+ * honours NODE_USE_ENV_PROXY). The block memory is unaffected and is
+ * the source of truth; Mem0 recall of already-stored facts still works
+ * where it can embed (fastembed is installed). Fix later by giving
+ * Mem0 an LLM path that honours the proxy, or by running outside this
+ * sandbox. Do NOT "fix" this by patching node_modules.
  */
 import { env, hasModelKey } from '../config.js';
 
@@ -85,7 +97,7 @@ export async function learningStatus(): Promise<LearningStatus> {
   }
   const mem = await getMem0();
   return mem
-    ? { online: true, reason: 'Mem0 OSS online (Groq Llama extraction, FastEmbed local embeddings).' }
+    ? { online: true, reason: 'Mem0 OSS online (Groq Qwen extraction, FastEmbed local embeddings).' }
     : { online: false, reason: 'Mem0 could not start (see logs). Block memory still works.' };
 }
 

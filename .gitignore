@@ -8,3 +8,6 @@ dist
 *.duckdb
 *.duckdb.wal
 workspace/
+
+# fastembed ONNX model cache (65M, downloaded on first use)
+local_cache/

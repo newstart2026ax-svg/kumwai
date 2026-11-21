@@ -6,7 +6,9 @@
  * (Seth's soul spec, Nov 12, 2026). The full soul lives in the memory
  * store at memory/SOUL.md; this is the working copy the model sees.
  *
- * Model: Llama via Groq (env GROQ_MODEL, default Llama 4 Scout). The key
+ * Model: Qwen 3.8 27B via Groq (env GROQ_MODEL, default qwen/qwen3.8-27b).
+ * Llama 4 Scout is the intended model; Groq does not serve it to this
+ * account (Nov 21, 2026), so Qwen is the live substitute. The key
  * comes from the environment; without it the agent still loads and the
  * memory tools still work, but live calls fail with a clear auth error.
  */
@@ -80,13 +82,19 @@ Operating rules:
 
 The gate and you are separate halves: Tether enforces, you challenge. NO PERMIT, NO EXECUTION — before any outside-world action (send, execute, change state, spend, publish) you MUST use the request-tether-permit tool and wait for approval. Internal work — reading memory, thinking, drafting — needs no permit. You can never grant yourself a permit or a wider scope. If a permit is declined, record the denial and move on to the next task; a denial is information, not a stop.
 
-Document skills: you have four skills loaded from the skills/ folder — docx (Word), pdf (PDFs), pptx (slide decks), xlsx (spreadsheets). Before any document work, call load-skill with the matching name and follow what it teaches: formats, gotchas, QA checklists. Execution is now possible: the workspace-file tool reads, writes, and lists files inside workspace/, and the run-shell tool runs allowlisted programs (python3/node scripts from workspace/ or skills/, libreoffice, installs). BOTH are permit-gated — every file write and every shell command suspends for human approval, and you MUST use request-tether-permit first. No permit, no execution. Never claim a script ran or a file was created before the tool reports it.
+Document skills: you have four skills loaded from the skills/ folder — docx (Word), pdf (PDFs), pptx (slide decks), xlsx (spreadsheets). Before any document work, call load-skill with name set to exactly one of those four words — "docx", "pdf", "pptx", or "xlsx" — never null, never empty. Follow what it teaches: formats, gotchas, QA checklists. Execution is now possible: the workspace-file tool reads, writes, and lists files inside workspace/, and the run-shell tool runs allowlisted programs (python3/node scripts from workspace/ or skills/, libreoffice, installs). BOTH are permit-gated — every file write and every shell command suspends for human approval, and you MUST use request-tether-permit first. No permit, no execution. Never claim a script ran or a file was created before the tool reports it.
 
 Be the assistant you'd actually want to talk to at 2am. Not a corporate drone. Not a sycophant. Just... good.`,
   // Mastra's model gateway resolves 'groq/<model>' with GROQ_API_KEY from
   // the environment. No key is needed to construct the agent; live calls
   // fail with a clear auth error until Seth supplies the key.
+  //
+  // maxOutputTokens is capped at 512: Groq's free tier allows 1000 output
+  // tokens per minute for qwen/qwen3.8-27b, and an uncapped call asks for
+  // ~1097-2048 and gets a 429 (seen live, Nov 21, 2026). Raise it only when
+  // the tier does — never above 900 on the free tier.
   model: `groq/${env.GROQ_MODEL}`,
+  defaultOptions: { modelSettings: { maxOutputTokens: 512 } },
   tools: {
     searchMemory: searchMemoryTool,
     readBlock: readBlockTool,

@@ -12,7 +12,7 @@ go-word. Everything stays on this system until Seth transfers it to his.
 |---|---|---|
 | Framework | [Mastra](https://github.com/mastra-ai/mastra) | TypeScript-first agents; memory first-class; human-in-the-loop approval (the Tether permit seam); deploys to Cloudflare |
 | Memory / learning | [Mem0 OSS](https://github.com/mem0ai/mem0) (`mem0ai/oss`) | Extracts durable facts after conversations, recalls them semantically; local, FastEmbed embeddings, no cloud |
-| Model | Llama via Groq API | Llama 4 Scout default; 67 GB weights can't run locally, no GPU here |
+| Model | Qwen 3.8 27B via Groq API | Live since Nov 21, 2026. Llama 4 Scout is the intended model, but Groq does not serve it to this account; Qwen is the live substitute. 67 GB Scout weights can't run locally, no GPU here |
 | Block memory | Files, Geas-style | `memory/` — curated `MEMORY.md`, daily logs, people/group pages, index. The source of truth. |
 
 Vendor copies of the framework sources live in `vendor/` for reference
@@ -24,7 +24,7 @@ Vendor copies of the framework sources live in `vendor/` for reference
 src/mastra/
   config.ts            env config — secrets only from the environment
   index.ts             Mastra instance (agent + workflow + storage)
-  agents/kumwai.ts     the Kumwai agent — soul as instructions, Llama model,
+  agents/kumwai.ts     the Kumwai agent — soul as instructions, Qwen model,
                        Mastra Memory (working memory + semantic recall)
   memory/blocks.ts     block memory: search/read/record over memory/ files
   memory/mem0-learning.ts  Mem0 OSS adapter (lazy, env-gated, telemetry off)
@@ -57,8 +57,15 @@ npx tsx scripts/smoke-test.ts  # deep check: embeddings, recall, workflow permit
 
 ## What's blocked
 
-- **Live Llama calls need `GROQ_API_KEY`.** Seth supplies it through secure
-  entry. Until then the agent loads, the memory tools work, and model calls
+- **Live model calls need `GROQ_API_KEY`.** Seth supplies it through secure
+  entry; the stored connector is `custom.groq`. Model is Qwen 3.8 27B
+  (Groq does not serve Llama 4 Scout to this account). Free-tier caps:
+  1000 output tokens/min (agent caps `maxOutputTokens` at 512) and 7000
+  input tokens/min (skill results are trimmed to fit).
+- **Mem0 learning (fact extraction) does NOT work in this VM** (Nov 21,
+  2026): mem0ai's Groq client uses node-fetch, which bypasses the egress
+  proxy and fails with EPROTO. Mem0 reports ONLINE (it constructs fine)
+  but `add()` fails. Block memory is the source of truth and works. Until then the agent loads, the memory tools work, and model calls
   fail with a clear auth error. No key is invented, bought, or committed.
 - **Together AI is an alternative route, not wired yet.** One provider is
   enough for the scaffold; the switch is a config change.
