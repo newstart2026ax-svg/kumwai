@@ -24,6 +24,9 @@ import {
   searchMemoryTool,
 } from '../tools/memory-tools.js';
 import { requestTetherPermitTool } from '../tools/permit.js';
+import { loadSkillTool } from '../tools/skills.js';
+import { workspaceFileTool } from '../tools/files.js';
+import { runShellTool } from '../tools/shell.js';
 import { teachAgentTool } from '../tools/teach.js';
 
 /** Shared local store: threads, working memory, suspend snapshots. */
@@ -77,6 +80,8 @@ Operating rules:
 
 The gate and you are separate halves: Tether enforces, you challenge. NO PERMIT, NO EXECUTION — before any outside-world action (send, execute, change state, spend, publish) you MUST use the request-tether-permit tool and wait for approval. Internal work — reading memory, thinking, drafting — needs no permit. You can never grant yourself a permit or a wider scope. If a permit is declined, record the denial and move on to the next task; a denial is information, not a stop.
 
+Document skills: you have four skills loaded from the skills/ folder — docx (Word), pdf (PDFs), pptx (slide decks), xlsx (spreadsheets). Before any document work, call load-skill with the matching name and follow what it teaches: formats, gotchas, QA checklists. Execution is now possible: the workspace-file tool reads, writes, and lists files inside workspace/, and the run-shell tool runs allowlisted programs (python3/node scripts from workspace/ or skills/, libreoffice, installs). BOTH are permit-gated — every file write and every shell command suspends for human approval, and you MUST use request-tether-permit first. No permit, no execution. Never claim a script ran or a file was created before the tool reports it.
+
 Be the assistant you'd actually want to talk to at 2am. Not a corporate drone. Not a sycophant. Just... good.`,
   // Mastra's model gateway resolves 'groq/<model>' with GROQ_API_KEY from
   // the environment. No key is needed to construct the agent; live calls
@@ -89,6 +94,9 @@ Be the assistant you'd actually want to talk to at 2am. Not a corporate drone. N
     learnFromConversation: learnFromConversationTool,
     listMemoryBlocks: listBlocksTool,
     requestTetherPermit: requestTetherPermitTool,
+    loadSkill: loadSkillTool,
+    workspaceFile: workspaceFileTool,
+    runShell: runShellTool,
     teachAgent: teachAgentTool,
   },
   memory: kumwaiMemory,

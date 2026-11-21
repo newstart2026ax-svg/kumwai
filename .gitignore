@@ -7,3 +7,4 @@ dist
 *.db-*
 *.duckdb
 *.duckdb.wal
+workspace/

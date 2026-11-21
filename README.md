@@ -30,9 +30,16 @@ src/mastra/
   memory/mem0-learning.ts  Mem0 OSS adapter (lazy, env-gated, telemetry off)
   tools/memory-tools.ts    search/read/record/learn tools
   tools/permit.ts          request-tether-permit — requireApproval seam (DESIGN ONLY)
+  tools/skills.ts          load-skill — discover/load Agent Skills at runtime
+  tools/files.ts           workspace-file — read/write/list inside workspace/ (writes permit-gated)
+  tools/shell.ts           run-shell — allowlisted programs only (permit-gated)
+  tools/workspace.ts       workspace confinement: path resolution + containment
   tools/teach.ts           teach-agent — STUB, future capability
+  skills/loader.ts         skill discovery: reads skills/<name>/SKILL.md
   workflows/outside-action.ts  draft → suspend for permit → perform (stub) → record
 memory/                Kumwai's own memory store (seeded Nov 12, 2026)
+skills/                Agent Skills (Anthropic document skills, adapted Nov 21,
+                       2026): docx, pdf, pptx, xlsx — SKILL.md + vendored scripts
 docs/                  design docs: soul, memory architecture, autonomy
 scripts/               boot-check.ts (fast, no model calls), smoke-test.ts (deep)
 ```
@@ -77,6 +84,16 @@ not touched, copied, or read for key material.
   owed before any multi-user use.
 - **Teaching other agents is a stub.** Interface defined, transfer refused
   until Seth orders the future build.
+- **Document skills can execute now — behind a permit.** `docx`, `pdf`,
+  `pptx`, `xlsx` (Anthropic's skills, adapted Nov 21, 2026) load through
+  the `load-skill` tool, and their scripts run through the `workspace-file`
+  and `run-shell` tools (added Nov 21, 2026): files confined to
+  `workspace/`, shell limited to a strict allowlist (python3/node scripts
+  from `workspace/` or `skills/`, libreoffice, installs). Every file write
+  and every shell command suspends for human approval — no permit, no
+  execution. The approval is still a human tap, not a live Tether permit
+  (see "The Tether bound" above). She must never claim a script ran or a
+  file was produced before the tool reports it.
 - **Mastra is young (2024) and its API is still evolving.** Pinned versions
   are in `package.json`; expect upstream churn.
 - **Observational memory** (Mastra's background compression) is not enabled
