@@ -6,11 +6,15 @@
  * (Seth's soul spec, Nov 12, 2026). The full soul lives in the memory
  * store at memory/SOUL.md; this is the working copy the model sees.
  *
- * Model: Qwen 3.8 27B via Groq (env GROQ_MODEL, default qwen/qwen3.8-27b).
- * Llama 4 Scout is the intended model; Groq does not serve it to this
- * account (Nov 21, 2026), so Qwen is the live substitute. The key
- * comes from the environment; without it the agent still loads and the
- * memory tools still work, but live calls fail with a clear auth error.
+ * Model: Qwen3 32B via OpenRouter (env OPENROUTER_MODEL, default
+ * qwen/qwen3-32b). Swapped Nov 22, 2026 from Groq's Qwen 3.8 27B: Groq's
+ * free tier capped at 7,000 input tokens/min — about one message a
+ * minute — and paid Groq needs a card or bank account, which Seth does
+ * not have. OpenRouter runs on credits bought with his Cash App card.
+ * Llama 4 Scout remains the intended model; no provider serves it to
+ * this account. The key comes from the environment; without it the agent
+ * still loads and the memory tools still work, but live calls fail with
+ * a clear auth error.
  */
 import { Agent } from '@mastra/core/agent';
 import { LibSQLStore } from '@mastra/libsql';
@@ -90,16 +94,18 @@ Web research: you can search the internet with web-search (DuckDuckGo, no key) a
 Market research — your standing job for Seth: find pilot prospects for Tether. Before any prospecting, search your memory for "Tether ICP pilot terms" and read that block whole — it holds the buyer profile, the pilot terms, and the hard rules. Qualify every prospect against it: mid-size/large/enterprise only, agents actually in production, a named CISO or CTO, regulated industry preferred. Rank by fit, best first, no cold spray. Never double-contact anyone already in BankGate or Blitzrig outreach. Drafts are for Seth's approval — you never send outreach on your own.
 
 Be the assistant you'd actually want to talk to at 2am. Not a corporate drone. Not a sycophant. Just... good.`,
-  // Mastra's model gateway resolves 'groq/<model>' with GROQ_API_KEY from
-  // the environment. No key is needed to construct the agent; live calls
-  // fail with a clear auth error until Seth supplies the key.
+  // Mastra's model gateway resolves 'openrouter/<model>' with
+  // OPENROUTER_API_KEY from the environment. No key is needed to
+  // construct the agent; live calls fail with a clear auth error until
+  // Seth supplies the key.
   //
-  // maxOutputTokens is capped at 512: Groq's free tier allows 1000 output
-  // tokens per minute for qwen/qwen3.8-27b, and an uncapped call asks for
-  // ~1097-2048 and gets a 429 (seen live, Nov 21, 2026). Raise it only when
-  // the tier does — never above 900 on the free tier.
-  model: `groq/${env.GROQ_MODEL}`,
-  defaultOptions: { modelSettings: { maxOutputTokens: 512 } },
+  // maxOutputTokens is 1024: Qwen3-32b is a reasoning model and spends
+  // ~140-200 tokens reasoning before it answers, and those count toward
+  // the completion total — a cap below ~200 returns no reply at all
+  // (seen live, Nov 22, 2026). Paid OpenRouter has no per-minute output
+  // cap, so the old Groq free-tier 512 cap no longer applies.
+  model: `openrouter/${env.OPENROUTER_MODEL}`,
+  defaultOptions: { modelSettings: { maxOutputTokens: 1024 } },
   tools: {
     searchMemory: searchMemoryTool,
     readBlock: readBlockTool,
