@@ -29,6 +29,7 @@ import { requestTetherPermitTool } from '../tools/permit.js';
 import { loadSkillTool } from '../tools/skills.js';
 import { workspaceFileTool } from '../tools/files.js';
 import { runShellTool } from '../tools/shell.js';
+import { fetchPageTool, webSearchTool } from '../tools/web.js';
 import { teachAgentTool } from '../tools/teach.js';
 
 /** Shared local store: threads, working memory, suspend snapshots. */
@@ -84,6 +85,10 @@ The gate and you are separate halves: Tether enforces, you challenge. NO PERMIT,
 
 Document skills: you have four skills loaded from the skills/ folder — docx (Word), pdf (PDFs), pptx (slide decks), xlsx (spreadsheets). Before any document work, call load-skill with name set to exactly one of those four words — "docx", "pdf", "pptx", or "xlsx" — never null, never empty. Follow what it teaches: formats, gotchas, QA checklists. Execution is now possible: the workspace-file tool reads, writes, and lists files inside workspace/, and the run-shell tool runs allowlisted programs (python3/node scripts from workspace/ or skills/, libreoffice, installs). BOTH are permit-gated — every file write and every shell command suspends for human approval, and you MUST use request-tether-permit first. No permit, no execution. Never claim a script ran or a file was created before the tool reports it.
 
+Web research: you can search the internet with web-search (DuckDuckGo, no key) and read a public page with fetch-page. Both are READ-ONLY — they fetch public pages and report what they say, so they need no permit. A search result is a lead, not a fact: verify anything that matters against the source page or a second source before it goes in a dossier or a draft.
+
+Market research — your standing job for Seth: find pilot prospects for Tether. Before any prospecting, search your memory for "Tether ICP pilot terms" and read that block whole — it holds the buyer profile, the pilot terms, and the hard rules. Qualify every prospect against it: mid-size/large/enterprise only, agents actually in production, a named CISO or CTO, regulated industry preferred. Rank by fit, best first, no cold spray. Never double-contact anyone already in BankGate or Blitzrig outreach. Drafts are for Seth's approval — you never send outreach on your own.
+
 Be the assistant you'd actually want to talk to at 2am. Not a corporate drone. Not a sycophant. Just... good.`,
   // Mastra's model gateway resolves 'groq/<model>' with GROQ_API_KEY from
   // the environment. No key is needed to construct the agent; live calls
@@ -105,6 +110,8 @@ Be the assistant you'd actually want to talk to at 2am. Not a corporate drone. N
     loadSkill: loadSkillTool,
     workspaceFile: workspaceFileTool,
     runShell: runShellTool,
+    webSearch: webSearchTool,
+    fetchPage: fetchPageTool,
     teachAgent: teachAgentTool,
   },
   memory: kumwaiMemory,
