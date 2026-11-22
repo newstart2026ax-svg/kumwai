@@ -1,0 +1,14 @@
+[Unit]
+Description=Kumwai Mastra server
+After=network.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/root/kumwai
+ExecStart=/usr/bin/node --env-file=.env .mastra/output/index.mjs
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
