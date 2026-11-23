@@ -160,6 +160,7 @@ export function todayLogName(date = new Date()): string {
 export async function appendDailyLog(entry: string, date = new Date()): Promise<string> {
   const name = todayLogName(date);
   const full = path.join(MEMORY_ROOT, name);
+  await fs.mkdir(path.dirname(full), { recursive: true });
   let existing = '';
   try {
     existing = await fs.readFile(full, 'utf8');
@@ -177,6 +178,7 @@ export async function appendDailyLog(entry: string, date = new Date()): Promise<
  */
 export async function recordCuratedFact(section: string, fact: string): Promise<void> {
   const full = path.join(MEMORY_ROOT, 'MEMORY.md');
+  await fs.mkdir(path.dirname(full), { recursive: true });
   let content = '';
   try {
     content = await fs.readFile(full, 'utf8');

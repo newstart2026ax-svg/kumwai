@@ -8,9 +8,10 @@
 import { Mastra } from '@mastra/core/mastra';
 import { kumwaiAgent, kumwaiStore } from './agents/kumwai.js';
 import { outsideActionWorkflow } from './workflows/outside-action.js';
+import { learnFromChatsWorkflow } from './workflows/learn-from-chats.js';
 
 export const mastra = new Mastra({
   agents: { kumwai: kumwaiAgent },
-  workflows: { outsideActionWorkflow },
+  workflows: { outsideActionWorkflow, learnFromChatsWorkflow },
   storage: kumwaiStore,
 });
