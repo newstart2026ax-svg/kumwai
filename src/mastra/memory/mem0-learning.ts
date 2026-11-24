@@ -7,8 +7,9 @@
  * accelerates recall; it never replaces the files Seth can ask to read.
  *
  * Local-only: the OSS Memory class from `mem0ai/oss`, Qwen via Groq for
- * extraction, FastEmbed (local ONNX) for embeddings, an in-memory vector
- * store, and SQLite for history. No Mem0 cloud, no managed API key.
+ * extraction, OpenAI-compatible embeddings via OpenRouter for the
+ * embedder (Nov 24, 2026 — see the EMBEDDER note below), an in-memory
+ * vector store, and SQLite for history. No Mem0 cloud, no managed API key.
  *
  * Telemetry: OFF. `MEM0_TELEMETRY=false` is enforced in config.ts and
  * again here, before any Mem0 code runs.
@@ -33,20 +34,40 @@
  * key is valid (Mastra's own Groq calls work — they use undici, which
  * honours NODE_USE_ENV_PROXY). The block memory is unaffected and is
  * the source of truth; Mem0 recall of already-stored facts still works
- * where it can embed (fastembed is installed). Fix later by giving
- * Mem0 an LLM path that honours the proxy, or by running outside this
- * sandbox. Do NOT "fix" this by patching node_modules.
+ * where it can embed. Fix later by giving Mem0 an LLM path that honours
+ * the proxy, or by running outside this sandbox. Do NOT "fix" this by
+ * patching node_modules.
  */
 import { env, hasModelKey } from '../config.js';
-// NOTE (Nov 24, 2026): a static `import 'fastembed'` was tried here
-// and REVERTED. It does make the deployer include fastembed in the
-// server package.json — but it also loads fastembed (onnxruntime-node
-// 1.21.0) into the same process as @mastra/fastembed (onnxruntime-node
-// 1.30.0), and the two native libonnxruntime.so.1 versions cannot
-// coexist: the process dies at load with
-// "version `VERS_1.21.0' not found". The server fix is version
-// alignment (one onnxruntime-node for both), not a static import.
-// See the background-run build report for the options.
+// EMBEDDER (Nov 24, 2026): OpenAI-compatible embeddings via OpenRouter
+// (model openai/text-embedding-3-small, 1536 dims) — NOT FastEmbed.
+// Why: mem0ai loads fastembed LAZILY (dynamic import), which the Mastra
+// bundler cannot trace, so the server build omits it and Mem0 reports
+// offline. A static `import 'fastembed'` was tried and REVERTED: it
+// loads onnxruntime-node 1.21.0 into the same process as
+// @mastra/fastembed (1.30.0 — the agent's own Memory embedder, required
+// at runtime), and the two native libonnxruntime.so.1 versions cannot
+// coexist (the process dies at load: "version `VERS_1.21.0' not found").
+// Version alignment is a dead end (no fastembed uses onnxruntime 1.30;
+// no @mastra/fastembed uses 1.21), and npm overrides are not copied
+// into the deployer's output package.json. The OpenAI embedder needs no
+// local model and no new key — it uses the existing OPENROUTER_API_KEY
+// and the openai SDK already bundled inside mem0ai, so nothing new is
+// shipped and fastembed is never loaded. Verified live Nov 24, 2026:
+// OpenRouter serves openai/text-embedding-3-small (1536 dims, ~$0.02/1M
+// tokens) even though it does not list embedding models in /models.
+const OPENROUTER_EMBED_BASE_URL = 'https://openrouter.ai/api/v1';
+const EMBEDDING_MODEL = 'openai/text-embedding-3-small';
+// Native dims of text-embedding-3-small. The vector store dimension
+// must match it; the in-memory store is per-process, so changing it
+// needs no migration.
+/** The embedder config as shipped — exported so tests can prove it. */
+export const MEM0_EMBEDDER_CONFIG = {
+  provider: 'openai' as const,
+  baseURL: OPENROUTER_EMBED_BASE_URL,
+  model: EMBEDDING_MODEL,
+  dims: 1536,
+};
 
 
 process.env.MEM0_TELEMETRY = 'false';
@@ -70,12 +91,16 @@ async function getMem0(): Promise<Mem0Memory | null> {
         config: { apiKey: env.GROQ_API_KEY, model: env.GROQ_MODEL },
       },
       embedder: {
-        provider: 'fastembed',
-        config: { model: 'fast-bge-small-en-v1.5' },
+        provider: MEM0_EMBEDDER_CONFIG.provider,
+        config: {
+          apiKey: env.OPENROUTER_API_KEY,
+          baseURL: MEM0_EMBEDDER_CONFIG.baseURL,
+          model: MEM0_EMBEDDER_CONFIG.model,
+        },
       },
       vectorStore: {
         provider: 'memory',
-        config: { collectionName: 'kumwai-memories', dimension: 384 },
+        config: { collectionName: 'kumwai-memories', dimension: MEM0_EMBEDDER_CONFIG.dims },
       },
       historyStore: {
         provider: 'sqlite',
@@ -107,8 +132,58 @@ export async function learningStatus(): Promise<LearningStatus> {
   }
   const mem = await getMem0();
   return mem
-    ? { online: true, reason: 'Mem0 OSS online (Groq Qwen extraction, FastEmbed local embeddings).' }
+    ? { online: true, reason: 'Mem0 OSS online (Groq Qwen extraction, OpenRouter text-embedding-3-small embeddings).' }
     : { online: false, reason: 'Mem0 could not start (see logs). Block memory still works.' };
+}
+
+/**
+ * Prove the embedder actually works — not just that Memory constructs.
+ * Runs a real embedding through the Memory's own embedder path
+ * (mem.search() embeds the query) and measures the dimension directly
+ * via the same factory + config. The full learnFromConversation() path
+ * cannot prove this in this VM: it fails first at the Groq LLM step
+ * (node-fetch ignores the proxy; pre-existing, VM-only) — before the
+ * embedder is even reached — so this probe is the proof that the
+ * embedder, not just the constructor, is alive.
+ */
+export async function probeEmbedder(
+  query = 'Kumwai health probe',
+): Promise<{ ok: boolean; dims: number; detail: string }> {
+  const mem = await getMem0();
+  if (!mem) {
+    return { ok: false, dims: 0, detail: 'Mem0 could not start (see learningStatus).' };
+  }
+  try {
+    // 1. The Memory's own embedder path: search() embeds the query.
+    // (search requires a user/agent/run filter — same as recallLearned.)
+    await mem.search(query, { filters: { user_id: env.KUMWAI_USER_ID }, topK: 1 });
+    // 2. Measure the dimension with the same factory + config.
+    const { EmbedderFactory } = await import('mem0ai/oss');
+    const embedder = EmbedderFactory.create(MEM0_EMBEDDER_CONFIG.provider, {
+      apiKey: env.OPENROUTER_API_KEY,
+      baseURL: MEM0_EMBEDDER_CONFIG.baseURL,
+      model: MEM0_EMBEDDER_CONFIG.model,
+    });
+    const vec = await embedder.embed(query);
+    if (!Array.isArray(vec) || vec.length !== MEM0_EMBEDDER_CONFIG.dims) {
+      return {
+        ok: false,
+        dims: Array.isArray(vec) ? vec.length : 0,
+        detail: `Embedder returned ${Array.isArray(vec) ? vec.length : 'no'} dims, expected ${MEM0_EMBEDDER_CONFIG.dims}.`,
+      };
+    }
+    return {
+      ok: true,
+      dims: vec.length,
+      detail: `Embedder live via OpenRouter (${MEM0_EMBEDDER_CONFIG.model}, ${vec.length} dims).`,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      dims: 0,
+      detail: `Embedder probe failed: ${err instanceof Error ? err.message : String(err)}`,
+    };
+  }
 }
 
 /**
