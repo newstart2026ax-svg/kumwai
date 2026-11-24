@@ -38,6 +38,16 @@
  * sandbox. Do NOT "fix" this by patching node_modules.
  */
 import { env, hasModelKey } from '../config.js';
+// NOTE (Nov 24, 2026): a static `import 'fastembed'` was tried here
+// and REVERTED. It does make the deployer include fastembed in the
+// server package.json — but it also loads fastembed (onnxruntime-node
+// 1.21.0) into the same process as @mastra/fastembed (onnxruntime-node
+// 1.30.0), and the two native libonnxruntime.so.1 versions cannot
+// coexist: the process dies at load with
+// "version `VERS_1.21.0' not found". The server fix is version
+// alignment (one onnxruntime-node for both), not a static import.
+// See the background-run build report for the options.
+
 
 process.env.MEM0_TELEMETRY = 'false';
 

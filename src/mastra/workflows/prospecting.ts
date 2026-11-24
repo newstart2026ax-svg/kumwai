@@ -33,9 +33,10 @@ import { createStep, createWorkflow } from '@mastra/core/workflows';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
-import { newRunId, openRun, closeRun, recordTried, recordDeadEnd } from '../harness/progress.js';
+import { openRun, closeRun, recordTried, recordDeadEnd } from '../harness/progress.js';
 import { startTrace, traceEvent } from '../harness/trace.js';
 import { checkDone, formatContract, type TaskContract } from '../harness/contract.js';
+import { splitBlocks, writeResult } from '../harness/result.js';
 import { formatCheckFeedback, failCheck } from '../harness/check.js';
 import { WORKSPACE_DIR, resolveInWorkspace } from '../tools/workspace.js';
 
@@ -50,7 +51,6 @@ const prospectingInput = z.object({
     .string()
     .optional()
     .describe('Path to a frozen brief (workspace-relative) whose passed nodes are reused, not re-run.'),
-  runId: z.string().optional().describe('Trace/progress run id. Minted when omitted.'),
 });
 
 const branchOutputSchema = z.object({
@@ -115,11 +115,14 @@ function nodeBlock(nodeId: string, status: string, body: string): string {
 
 const setupStep = createStep({
   id: 'setup',
-  description: 'Mint the run id, open the run state, start the trace.',
+  description: 'Open the run state and start the trace under the workflow run id.',
   inputSchema: prospectingInput,
   outputSchema: prospectingInput.extend({ runId: z.string() }),
-  execute: async ({ inputData }) => {
-    const runId = inputData.runId ?? newRunId('prospecting');
+  // The run id comes from the step context — it is Mastra's run id,
+  // the same id start-async returns and the chat polls. The PROGRESS
+  // entry, the trace, and result.md all file under it, so "is run X
+  // done?" always resolves to the same files.
+  execute: async ({ inputData, runId }) => {
     await openRun(runId, `Prospecting pass — ${inputData.vertical}`, PROSPECTING_CONTRACT);
     await startTrace(runId, `Prospecting pass — ${inputData.vertical}`, PROSPECTING_CONTRACT);
     await traceEvent(runId, 'context-loaded', {
@@ -165,7 +168,7 @@ function makeBranchStep(
         const { kumwaiAgent } = await import('../agents/kumwai.js');
         const prompt = promptFor(inputData);
         const res = await kumwaiAgent.generate(prompt, {
-          memory: { threadId: `prospecting-${nodeId}-${runId}`, resourceId: 'seth' },
+          memory: { thread: `prospecting-${nodeId}-${runId}`, resource: 'seth' },
         });
         const text = (res.text ?? '').trim();
         const missing = missingLabels(text, labels);
@@ -274,6 +277,8 @@ const mergeStep = createStep({
     }),
     done: z.boolean(),
     detail: z.string(),
+    blocks: z.array(z.string()),
+    resultPath: z.string(),
   }),
   execute: async ({ inputData }) => {
     const breach = inputData['breach-watch'];
@@ -313,10 +318,26 @@ const mergeStep = createStep({
 
     await fs.mkdir(path.dirname(file), { recursive: true });
     await fs.writeFile(file, brief, 'utf8');
+    // Archive the same answer in short blocks, so the chat can render
+    // it from the run output without blocking on the ~100s cutoff — and
+    // so it survives any timeout on disk.
+    const blocks = splitBlocks(
+      [breach.summary || breach.detail, hunt.summary || hunt.detail]
+        .filter(Boolean)
+        .join('\n\n'),
+    );
+    const resultPath = await writeResult(runId, {
+      workflow: 'prospecting-workflow',
+      status: done.done ? 'done' : 'partial',
+      blocks,
+      detail: done.done ? 'Brief frozen.' : `A node needs review: ${done.missing.join('; ')}`,
+    });
     await traceEvent(runId, 'run-stopped', {
       where: 'merge',
       why: done.done ? 'done' : 'partial — a node needs review',
       briefPath: file,
+      resultPath,
+      blocks: blocks.length,
     });
     await closeRun(
       runId,
@@ -330,6 +351,8 @@ const mergeStep = createStep({
       detail: done.done
         ? `Brief frozen at ${file}.`
         : `Brief written at ${file} with a node needing review: ${done.missing.join('; ')}`,
+      blocks,
+      resultPath,
     };
   },
 });
@@ -347,6 +370,8 @@ export const prospectingWorkflow = createWorkflow({
     }),
     done: z.boolean(),
     detail: z.string(),
+    blocks: z.array(z.string()),
+    resultPath: z.string(),
   }),
 })
   .then(setupStep)

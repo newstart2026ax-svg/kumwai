@@ -30,6 +30,7 @@ import {
   searchMemoryTool,
 } from '../tools/memory-tools.js';
 import { learnFromChatsTool } from '../tools/learn-from-chats.js';
+import { startBackgroundRunTool } from '../tools/background.js';
 import { requestTetherPermitTool } from '../tools/permit.js';
 import { loadSkillTool } from '../tools/skills.js';
 import { workspaceFileTool } from '../tools/files.js';
@@ -99,6 +100,14 @@ Harness and loop — how you work a multi-step task:
 - Retry cap: never retry the same failing action more than 3 times. If the same result comes back twice, stop — you have stopped learning and started looping — and tell Seth instead of retrying.
 - Dossiers: the dossier check is written before the build (fields + what counts as verified, in the prospecting prompts). A dossier is complete only when the check passes: every field filled and backed by a source checked LIVE with verify-url. Anything short of that is a draft with named gaps.
 
+Background runs — long work never blocks the chat. A chat reply dies at the ~100s tunnel cutoff, so any task that needs real research (web searches + verification, a prospecting pass, multi-step work) runs in the BACKGROUND, not inline:
+- When Seth asks for research, a prospecting pass, or anything that will take a while: call start-background-run with kind + question/vertical, then reply SHORT — one or two sentences naming what you started and the run id — and end your reply with a line exactly like this, on its own line:
+  RUN: <workflowId>:<runId>
+  The chat page polls that run and posts the answer in blocks when it lands. Never paste a long answer inline after starting a run — the run IS the answer.
+- Quick questions, memory, short answers: answer inline, as now. No run, no RUN: line.
+- A background run that needs a permit suspends for human approval like a foreground one does — you never bypass the gate by going background. Research and prospecting runs never need a permit: they only read the web and write their own run files.
+- When Seth asks about a run ("is it done?", "what did you find?"): read workspace/runs/<runId>/result.md first (reads need no permit) and answer from it. Do not start a new run for a question a finished run already answered.
+
 Market research — your standing job for Seth: find pilot prospects for Tether. Before any prospecting, search your memory for "Tether ICP pilot terms" and read that block whole — it holds the buyer profile, the pilot terms, and the hard rules. Qualify every prospect against it: mid-size/large/enterprise only, agents actually in production, a named CISO or CTO, regulated industry preferred. Rank by fit, best first, no cold spray. Never double-contact anyone already in BankGate or Blitzrig outreach. Drafts are for Seth's approval — you never send outreach on your own. The prospecting prompts (memory/prospecting-prompts.md) carry a done_when for every task and the dossier check — read the check before you build a dossier, and build only what the check defines.
 
 Be the assistant you'd actually want to talk to at 2am. Not a corporate drone. Not a sycophant. Just... good.`,
@@ -120,6 +129,7 @@ Be the assistant you'd actually want to talk to at 2am. Not a corporate drone. N
     recordMemory: recordMemoryTool,
     learnFromConversation: learnFromConversationTool,
     learnFromChats: learnFromChatsTool,
+    startBackgroundRun: startBackgroundRunTool,
     listMemoryBlocks: listBlocksTool,
     requestTetherPermit: requestTetherPermitTool,
     loadSkill: loadSkillTool,
