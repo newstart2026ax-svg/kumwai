@@ -183,8 +183,7 @@ function isPublicHttpUrl(raw: string): { ok: boolean; reason?: string } {
   return { ok: true };
 }
 
-export const fetchPageTool = createTool({
-  id: 'fetch-page',
+export const fetchPageTool = createTool({  id: 'fetch-page',
   description:
     'Fetch one public web page and return its readable text (title + body, capped at 12,000 characters). Use it to verify a search result against its source, or to read a company page, a breach disclosure, or a pricing page. READ-ONLY: it reads a public page and reports what it says; it sends, changes, and spends nothing, so it needs no permit. Only public http(s) URLs — local and private addresses are refused.',
   inputSchema: z.object({
@@ -228,5 +227,86 @@ export const fetchPageTool = createTool({
       text: truncated ? text.slice(0, MAX_PAGE_CHARS) : text,
       truncated,
     };
+  },
+});
+
+/**
+ * Verify-url — the deterministic check (loop layer, Nov 24, 2026).
+ *
+ * "Don't loop on confidence, loop on evidence." A search result is a
+ * lead, not a fact: before any URL is cited as live — in a dossier, a
+ * draft, or an answer — this tool checks it with a real request and
+ * reports the HTTP status it actually got. No model judgement: live
+ * means the server answered 2xx; anything else is dead, and the
+ * feedback says what was expected, what was seen, and what to do next.
+ *
+ * HEAD first (cheap), GET fallback (some servers refuse HEAD). Same
+ * public-URL rules as fetch-page: no localhost, no private addresses.
+ * One check, no retries — a dead URL is a dead URL, not a reason to
+ * keep trying. READ-ONLY, like the other web tools: no permit needed.
+ */
+export const verifyUrlTool = createTool({
+  id: 'verify-url',
+  description:
+    'Check whether a URL is actually live, with a real request. Returns live/dead plus the HTTP status and the final URL after redirects. Use it before citing any URL as a source in a dossier or draft — a search snippet is a lead, not a fact, and an unchecked URL is not a source. READ-ONLY: it reads nothing but the response status, so it needs no permit.',
+  inputSchema: z.object({
+    url: z.string().min(1).describe('Full http(s) URL to check.'),
+  }),
+  outputSchema: z.object({
+    status: z.string(),
+    url: z.string().optional(),
+    finalUrl: z.string().optional(),
+    httpStatus: z.number().optional(),
+    detail: z.string().optional(),
+  }),
+  execute: async input => {
+    const raw = input.url.trim();
+    const check = isPublicHttpUrl(raw);
+    if (!check.ok) {
+      return { status: 'refused', url: raw, detail: check.reason };
+    }
+    const attempt = async (method: string): Promise<{ ok: boolean; status: number; url: string }> => {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 10_000);
+      try {
+        const res = await fetch(raw, {
+          method,
+          headers: { 'User-Agent': BROWSER_UA },
+          signal: ctrl.signal,
+          redirect: 'follow',
+        });
+        // Drain the body so the connection closes cleanly; GETs of a
+        // page can be large, so cap what we read.
+        if (method === 'GET') {
+          const buf = Buffer.from(await res.arrayBuffer());
+          void buf;
+        }
+        return { ok: res.ok, status: res.status, url: res.url || raw };
+      } finally {
+        clearTimeout(timer);
+      }
+    };
+    try {
+      let res = await attempt('HEAD');
+      if (res.status === 405 || res.status === 501) res = await attempt('GET');
+      if (res.ok) {
+        return { status: 'live', url: raw, finalUrl: res.url, httpStatus: res.status };
+      }
+      return {
+        status: 'dead',
+        url: raw,
+        finalUrl: res.url,
+        httpStatus: res.status,
+        detail:
+          `FAILED verify-url\nEXPECTED HTTP 200\nSAW HTTP ${res.status}\nNEXT Do not cite this URL; find another source or report the claim as unverified.`,
+      };
+    } catch (err) {
+      return {
+        status: 'failed',
+        url: raw,
+        detail:
+          `FAILED verify-url\nEXPECTED HTTP 200\nSAW ${err instanceof Error ? err.message : String(err)}\nNEXT Do not cite this URL; find another source or report the claim as unverified.`,
+      };
+    }
   },
 });

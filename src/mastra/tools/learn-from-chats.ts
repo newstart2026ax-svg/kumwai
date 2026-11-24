@@ -27,6 +27,7 @@ export const learnFromChatsTool = createTool({
   }),
   outputSchema: z.object({
     extracted: z.number(),
+    graded: z.number(),
     logged: z.number(),
     curated: z.number(),
     skipped: z.number(),
