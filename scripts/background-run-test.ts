@@ -18,9 +18,20 @@
  *     polled run output carries them.
  *  6. Registration: research workflow registered, agent has the
  *     start-background-run tool.
+ *  7. Trigger routing — static: the instruction conflict is gone —
+ *     "one search, then answer" is scoped to quick questions only,
+ *     the hard background trigger is present, and the fabrication
+ *     and echo guards are present.
+ *  8. Trigger routing — live: one agent turn with a research
+ *     question must call start-background-run (not webSearch /
+ *     fetchPage inline) and reply short with a RUN: line. The
+ *     spawned research run is abandoned when this process exits;
+ *     its files are deleted after asserting.
  *
  * Run: npx tsx scripts/background-run-test.ts
- * Live model calls: 1 (the research run) — about a tenth of a cent.
+ * Live model calls: 2 (the research run + the routing turn; the
+ * routing turn also spawns a research run that is abandoned when
+ * the process exits) — about a fifth of a cent total.
  * The research run appends to the real PROGRESS.md (append-only by
  * design, like any real run); its result dir + trace are deleted
  * after asserting.
@@ -264,6 +275,127 @@ async function main() {
   check('Research workflow registered', !!mastra.getWorkflow('researchWorkflow'));
   const agentTools = await kumwaiAgent.listTools();
   check('Agent has start-background-run', 'startBackgroundRun' in agentTools, Object.keys(agentTools).sort().join(','));
+
+  // 7. Trigger routing — static: the instruction conflict is gone.
+  // The shipped agent file must carry the hard trigger and the
+  // guards, and must NOT carry the old "one search, then answer"
+  // rule as a general research instruction.
+  const agentSrc = await readFile('src/mastra/agents/kumwai.ts', 'utf8');
+  check(
+    'Instructions route first, before anything else',
+    agentSrc.includes('ROUTE FIRST') &&
+      agentSrc.includes('If the answer needs a live source') &&
+      agentSrc.includes('it goes to a BACKGROUND RUN'),
+  );
+  check(
+    'Instructions forbid inline webSearch in a chat turn',
+    agentSrc.includes('In a chat turn with Seth, NEVER call webSearch, fetchPage, or verify-url yourself'),
+  );
+  check(
+    'Instructions scope "one search, then answer" to quick questions only',
+    agentSrc.includes('"One search, then answer" applies ONLY to quick questions that need no live source'),
+  );
+  check(
+    'Instructions carry the hard background trigger',
+    agentSrc.includes('HARD RULE, no judgment call') &&
+      agentSrc.includes('call start-background-run FIRST'),
+  );
+  check(
+    'Instructions carry the fabrication guard',
+    agentSrc.includes('Never answer a research question from memory or guess'),
+  );
+  check(
+    'Instructions carry the echo guard',
+    agentSrc.includes('never contradict your own status check to match it'),
+  );
+  check(
+    'Old conflicting research rule is gone',
+    !agentSrc.includes('Keep research short: one search, then answer'),
+  );
+
+  // 8. Trigger routing — live: a research question must route to
+  // start-background-run, not to an inline webSearch answer.
+  try {
+    const routing = await kumwaiAgent.generate(
+      [
+        {
+          role: 'user',
+          content:
+            'What was the most recent healthcare data breach, and what agent action would Tether have held?',
+        },
+      ],
+      { resourceId: 'seth', threadId: 'background-test-routing' },
+    );
+    const r = routing as unknown as Record<string, unknown>;
+    // Mastra wraps tool calls as { type, runId, from, payload: { toolName, ... } } —
+    // the name lives inside payload, not at the top level.
+    const nameOf = (t: unknown): string => {
+      const o = t as { payload?: { toolName?: string }; toolName?: string; toolId?: string } | null;
+      return o?.payload?.toolName ?? o?.toolName ?? o?.toolId ?? '?';
+    };
+    const resultOf = (t: unknown): { runId?: string } | undefined => {
+      const o = t as { payload?: { result?: { runId?: string } }; result?: { runId?: string } } | null;
+      return o?.payload?.result ?? o?.result;
+    };
+    const toolCalls: unknown[] = [];
+    const top = r.toolCalls as unknown[] | undefined;
+    if (Array.isArray(top)) toolCalls.push(...top);
+    const steps = r.steps as Array<{ toolCalls?: unknown[] }> | undefined;
+    if (Array.isArray(steps)) {
+      for (const s of steps) if (Array.isArray(s.toolCalls)) toolCalls.push(...s.toolCalls);
+    }
+    const names = toolCalls.map(nameOf);
+    const wentBackground = names.some(
+      n => n.includes('start-background-run') || n.includes('startBackgroundRun'),
+    );
+    const answeredInline = names.some(n =>
+      ['webSearch', 'fetchPage', 'verifyUrl', 'web-search', 'fetch-page', 'verify-url'].some(k =>
+        n.includes(k),
+      ),
+    );
+    const text = (r.text as string | undefined) ?? '';
+    check(
+      'Routing turn did not suspend on a permit',
+      r.finishReason !== 'suspended',
+      `finishReason=${String(r.finishReason ?? '?')}`,
+    );
+    check(
+      'Research question routes to start-background-run',
+      wentBackground,
+      names.join(', ') || 'no tool calls',
+    );
+    check(
+      'Research question does NOT answer inline via webSearch/fetchPage',
+      !answeredInline,
+      names.join(', ') || 'no tool calls',
+    );
+    check('Reply names the run with a RUN: line', text.includes('RUN:'), text.slice(0, 160));
+    check(
+      'Reply is short (the run is the answer, not a giant inline reply)',
+      text.length < 600,
+      `${text.length} chars`,
+    );
+    // Clean up the spawned research run's files (the run itself dies
+    // with this process).
+    const toolResults = r.toolResults as unknown[] | undefined;
+    const runResult = Array.isArray(toolResults)
+      ? toolResults.find(
+          t => nameOf(t).includes('startBackgroundRun') || nameOf(t).includes('start-background-run'),
+        )
+      : undefined;
+    const spawnedRunId = resultOf(runResult)?.runId;
+    if (spawnedRunId) {
+      await rm(path.join(process.cwd(), 'workspace', 'runs', spawnedRunId), {
+        recursive: true,
+        force: true,
+      });
+      await rm(path.join(process.cwd(), 'workspace', 'runs', `${spawnedRunId}.jsonl`), {
+        force: true,
+      });
+    }
+  } catch (err) {
+    check('Research question routes to start-background-run', false, String(err));
+  }
 
   console.log(
     failures === 0
