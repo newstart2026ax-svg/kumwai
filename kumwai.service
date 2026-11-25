@@ -1,12 +1,12 @@
 [Unit]
-Description=Kumwai Mastra server
+Description=Kumwai plain-Node server (rebuild, Nov 24, 2026)
 After=network.target
 
 [Service]
 Type=simple
 User=root
 WorkingDirectory=/root/kumwai
-ExecStart=/usr/bin/node --env-file=.env .mastra/output/index.mjs
+ExecStart=/usr/bin/node --env-file=.env src/index.js
 Restart=on-failure
 RestartSec=5
 

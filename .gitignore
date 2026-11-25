@@ -1,13 +1,5 @@
-node_modules
-dist
-.mastra
 .env
-.env.*
+node_modules/
+.mastra/
 *.db
-*.db-*
-*.duckdb
-*.duckdb.wal
-workspace/
-
-# fastembed ONNX model cache (65M, downloaded on first use)
-local_cache/
+*.db-journal

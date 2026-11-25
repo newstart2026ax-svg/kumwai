@@ -23,3 +23,5 @@
 ## Decisions
 - 2026-11-12: Build authorized by Seth — local only, Mastra + Mem0, Llama via API. Live Llama calls blocked until Seth supplies a Groq/Together API key through secure entry.
 - 2026-11-12: The Tether permit seam is a human-in-the-loop approval step (scaffold). Live gate wiring is a later, separately authorized step — no Tether code or keys in this build.
+- 2026-11-24: Rebuild authorized by Seth — Mastra out, Mem0 out, plain Node in (local rebuild, `kumwai-rebuild/`). Live server untouched until Seth approves the deploy in plain words.
+- 2026-11-25: Memory swap authorized by Seth (local only) — Cognee in as the learning/memory layer, Mastra stays out. Cognee is an OPTIONAL external service (COGNEE_URL unset by default); it does NOT fit co-resident on the 1GB live box (Python service + Postgres). Primary memory stays the file record + JSON recall. Cognee knowledge arrives via the COGX import path. Curated business-only learning set in `memory/learning-set/` — no Geas memory export (Nov 15 HOLD stands), no private material. Nothing from this step goes live.
