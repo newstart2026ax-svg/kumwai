@@ -20,9 +20,9 @@
 - Budget signals that count: funding raised, hiring AI/agent roles, public agent deployments.
 
 ## Pilot terms (NOT public — disclose to a prospect only when Seth says so)
-- $50,000 upfront for the FIRST THREE pilots only. One scoped workflow each.
-- That $50,000 is credited toward a $360,000 year-one total at $90,000/quarter — CONTINGENT on a full-year buy AND Phase 2 success (zero false negatives across 10,000 transactions).
-- After year one: $175,000/quarter ($700,000/year) on converted pilots.
+- [internal — redacted] upfront for the FIRST THREE pilots only. One scoped workflow each.
+- That [internal — redacted] is credited toward a [internal — redacted] year-one total at [internal — redacted]/quarter — CONTINGENT on a full-year buy AND Phase 2 success (zero false negatives across 10,000 transactions).
+- After year one: [internal — redacted]/quarter ([internal — redacted]/year) on converted pilots.
 - NO shadow-mode evaluations, NO free pilots, NO unpaid work. Paid pilots only.
 
 ## Hard rules for prospecting
